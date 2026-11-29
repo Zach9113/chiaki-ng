@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <streamsession.h>
+#include <frametap_session.h>
 #include <settings.h>
 #include <controllermanager.h>
 
@@ -582,7 +583,8 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	else
 	{
 #endif
-		chiaki_session_set_video_sample_cb(&session, chiaki_ffmpeg_decoder_video_sample_cb, ffmpeg_decoder);
+		if(!FrameTapSession::Begin(this, &session, chiaki_connect_info.video_profile))
+			chiaki_session_set_video_sample_cb(&session, chiaki_ffmpeg_decoder_video_sample_cb, ffmpeg_decoder);
 #if CHIAKI_LIB_ENABLE_PI_DECODER
 	}
 #endif
@@ -744,6 +746,7 @@ StreamSession::~StreamSession()
 		chiaki_session_join(&session);
 	}
 	chiaki_session_fini(&session);
+	FrameTapSession::End();
 	chiaki_opus_decoder_fini(&opus_decoder);
 	chiaki_opus_encoder_fini(&opus_encoder);
 #if CHIAKI_GUI_ENABLE_SPEEX
@@ -1401,6 +1404,7 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 	spec.channels = channels;
 	spec.format = AUDIO_S16SYS;
 	audio_out_sample_size = sizeof(int16_t) * channels;
+	FrameTapSession::AudioFormat(rate, audio_out_sample_size);
 	spec.samples = audio_buffer_size / audio_out_sample_size;
 
 	SDL_AudioSpec obtained;
@@ -1958,6 +1962,7 @@ void StreamSession::StopSdeckHaptics()
 
 void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 {
+	FrameTapSession::PushAudio(this, og_buf, samples_count);
 	if(!audio_out || !audio_volume)
 		return;
 
@@ -2007,7 +2012,7 @@ void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 	}
 #endif
 queue_audio:
-	QueueAudioOutData(buf);
+	FrameTapSession::QueueAudio(this, buf);
 }
 
 void StreamSession::QueueAudioOutData(const QByteArray &audio_data)

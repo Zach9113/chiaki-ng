@@ -354,6 +354,7 @@ int RunMain(QGuiApplication &app, Settings *settings, bool exit_app_on_stream_ex
 int RunStream(QGuiApplication &app, const StreamSessionConnectInfo &connect_info)
 {
 	QmlMainWindow main_window(connect_info);
-	main_window.show();
+	if(!qEnvironmentVariableIsSet("CHIAKI_FRAMETAP") || qEnvironmentVariableIsSet("CHIAKI_FRAMETAP_SHOW"))
+		main_window.show();
 	return app.exec();
 }
