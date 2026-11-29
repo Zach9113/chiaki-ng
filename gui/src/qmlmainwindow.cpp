@@ -4942,6 +4942,12 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit)
     placebo_log = pl_log_create(PL_API_VER, &log_params);
 
     if (render_backend == RenderBackend::Vulkan) {
+        if (qEnvironmentVariable("CHIAKI_FRAMETAP_RENDERER") == QLatin1String("opengl")) {
+            // SmoovPlay, which draws the stream itself, asks for OpenGL on cards where Vulkan has crashed: this session only, no dialog
+            fallbackToOpenGL(QStringLiteral("SmoovPlay asked for OpenGL (CHIAKI_FRAMETAP_RENDERER)"));
+            pending_renderer_fallback_reason.clear();
+            goto renderer_backend_ready;
+        }
         if (qEnvironmentVariableIsSet("CHIAKI_FORCE_VULKAN_FALLBACK")) {
             QString reason = qEnvironmentVariable("CHIAKI_FORCE_VULKAN_FALLBACK_REASON");
             if (reason.isEmpty())
@@ -4950,16 +4956,18 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit)
             goto renderer_backend_ready;
         }
 
-        if (settings->GetVulkanStartupPending()) {
-            // The last launch closed before Vulkan showed a frame, which is how a crash inside the
-            // Vulkan driver or a third-party Vulkan layer looks; keep OpenGL until switched back
-            settings->SetRenderBackend(RenderBackend::OpenGL);
-            fallbackToOpenGL(tr("chiaki-ng closed while starting Vulkan last time, so it now uses OpenGL. "
-                                "You can switch back under Settings > Video > Renderer Backend."));
-            goto renderer_backend_ready;
+        if (!qEnvironmentVariableIsSet("CHIAKI_FRAMETAP")) {
+            if (settings->GetVulkanStartupPending()) {
+                // The last launch closed before Vulkan showed a frame, which is how a crash inside the
+                // Vulkan driver or a third-party Vulkan layer looks; keep OpenGL until switched back
+                settings->SetRenderBackend(RenderBackend::OpenGL);
+                fallbackToOpenGL(tr("chiaki-ng closed while starting Vulkan last time, so it now uses OpenGL. "
+                                    "You can switch back under Settings > Video > Renderer Backend."));
+                goto renderer_backend_ready;
+            }
+            settings->SetVulkanStartupPending(true);
+            settings->Sync();
         }
-        settings->SetVulkanStartupPending(true);
-        settings->Sync();
 
         const char *vk_exts[] = {
             nullptr,

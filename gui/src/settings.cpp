@@ -604,6 +604,8 @@ static const ChiakiCodec codec_default_ps4 = CHIAKI_CODEC_H264;
 
 static ChiakiCodec clampCodecForBackend(RenderBackend backend, ChiakiCodec codec)
 {
+	if (qEnvironmentVariableIsSet("CHIAKI_FRAMETAP"))
+		return codec;
 	if (backend == RenderBackend::OpenGL && codec == CHIAKI_CODEC_H265_HDR)
 		return CHIAKI_CODEC_H265;
 	return codec;
@@ -744,6 +746,8 @@ float Settings::GetPacketLossReportedMax() const
 		return settings.value("settings/packet_loss_reported_max").toFloat();
 	if (settings.contains("settings/packet_loss_max"))
 		return settings.value("settings/packet_loss_max").toFloat();
+	if (qEnvironmentVariableIsSet("CHIAKI_FRAMETAP"))
+		return 0.0f;
 	return 0.05f;
 }
 
